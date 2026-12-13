@@ -43,6 +43,11 @@
 #caPage .ca-chosen .ca-pick{background:#09695e}
 #caPage .ca-help{margin:.5em 0;line-height:1.45;font-weight:600}
 #caPage .ca-include{min-height:44px}
+#caPage #caEmpty{list-style:none;padding:0}
+#caPage #caEmpty li{border-bottom:1px solid #8794ab50;padding:.55em 0;overflow-wrap:anywhere}
+#caPage #caEmptyPanel summary{font-weight:600}
+#caPage #caRemove{background:#833a35;border-color:#c3665a}
+#caPage [hidden]{display:none!important}
 </style>
 <div data-role="content"><div class="content-primary ca-wrap">
 <div class="ca-head"><div><small>JELLYFIN · ADMINISTRATION</small><h1>Collections sans doublons</h1></div>
@@ -66,7 +71,14 @@
 <div class="ca-nav" id="caNav" role="group" aria-labelledby="caFilterTitle" aria-describedby="caFilterHelp"></div>
 </div>
 <div id="caResults"></div>
-<details><summary id="caEmptyLabel">Collections sans membres visibles</summary><p>Vérifiez les fichiers et les droits des bibliothèques. Aucune suppression automatique.</p><ul id="caEmpty"></ul></details>
+<details id="caEmptyPanel"><summary id="caEmptyLabel">Collections vides</summary>
+<p>Seules les fiches sans liens dans Jellyfin et dans leur XML peuvent être retirées. Les fiches cochées seront sauvegardées puis déplacées hors des collections. Vous pourrez les restaurer individuellement.</p>
+<label class="ca-include"><input type="checkbox" id="caAllEmpty">Sélectionner toutes les collections vides disponibles</label>
+<ul id="caEmpty"></ul>
+<div class="ca-actions"><span id="caEmptyCount" role="status"></span>
+<button type="button" id="caRemove" disabled>Sauvegarder et supprimer les vides cochées</button></div>
+<div id="caEmptyConfirmation"></div>
+</details>
 <details id="caHistoryPanel"><summary id="caHistoryLabel">Sauvegardes et restauration</summary>
 <p>Les sauvegardes locales conservent les deux dossiers de collection et la liste des membres. La restauration rétablit les fiches et les liens. Les favoris et autres données utilisateur nécessitent une sauvegarde complète de Jellyfin.</p>
 <div id="caHistory"></div></details>
@@ -114,7 +126,7 @@
     }));
     get('Clear').disabled=!list.length;
     get('Run').disabled=!list.length||pending>0;
-    get('Run').textContent=pending?'Fiche à choisir pour '+pending+' paire(s)':'Sauvegarder et fusionner la sélection ('+list.length+')';
+    get('Run').textContent='Sauvegarder et fusionner';
   }
   get('Clear').onclick=()=>{state.Groups.forEach(g=>g.included=false);render();};
   get('Run').onclick=()=>{
@@ -132,7 +144,7 @@
     head.append(el('b',cards.length===2?g.Kind:'Contrôle manuel'),el('small','TMDb · '+cards[0].Tmdb));
     const grid=el('div',undefined,'ca-pair');
     const foot=el('div',undefined,'ca-actions');
-    const note=el('span'),preview=button('Simuler la fusion',plan,'ca-main');
+    const note=el('span');
     const unique=new Set(cards.flatMap(c=>c.Members.map(m=>m.Id)));
     const include=el('input');include.type='checkbox';include.checked=!!g.included;
     const help=el('p',undefined,'ca-help');help.setAttribute('role','status');
@@ -148,18 +160,13 @@
     };
     function select(i,changed=false){
       g.keep=i;
-      preview.disabled=false;include.disabled=false;
+
       if(changed){g.included=include.checked=true;selection();}
       keep=i;explain();
       article.querySelectorAll('.ca-confirm').forEach(x=>x.remove());
       Array.from(grid.children).forEach((col,j)=>col.classList.toggle('ca-chosen',j===i&&!locked));
       const extra=unique.size-cards[i].Members.length;
       note.textContent=unique.size+' films après fusion · '+extra+' à ajouter';
-    }
-    function plan(){
-      const a=cards[keep],b=cards[1-keep];
-      const message='Conserver « '+a.Name+' » ('+a.Id.slice(0,8)+') avec '+unique.size+' films. Archiver « '+b.Name+' » ('+b.Id.slice(0,8)+') après sauvegarde. Aucun fichier vidéo ne sera déplacé. Évitez les analyses simultanées et faites une sauvegarde complète de Jellyfin avant la première opération.';
-      confirmAction(article,message,'Sauvegarder et fusionner',()=>load('/Merge',{Keep:a.Id,Archive:b.Id,Stamp:g.Stamp}));
     }
     cards.forEach((c,i)=>{
       const col=el('section',undefined,'ca-candidate');
@@ -202,15 +209,47 @@
     article.append(grid);
     if(locked) article.append(el('p','Fusion bloquée. Vérifiez les fiches et leurs membres dans Jellyfin.','ca-warn'));
     else {
-      foot.append(note,preview);article.append(foot);
+      foot.append(note);article.append(foot);
       if(keep>=0)select(keep);
-      else{preview.disabled=true;explain();}
+      else explain();
     }
     return article;
   }
+  const empties=()=>state.Empty.filter(c=>!c.Block&&c.picked);
+  function emptySummary(){
+    get('EmptyConfirmation').replaceChildren();
+    const available=state.Empty.filter(c=>!c.Block).length,n=empties().length;
+    get('AllEmpty').disabled=!available;
+    get('AllEmpty').checked=n>0&&n===available;
+    get('AllEmpty').indeterminate=n>0&&n<available;
+    get('Remove').disabled=!n;
+    get('EmptyCount').textContent=n+' cochée(s) sur '+available+' disponibles';
+  }
+  function renderEmpty(){
+    get('EmptyLabel').textContent='Collections vides ou sans membres visibles ('+state.Empty.length+')';
+    get('Empty').replaceChildren(...state.Empty.map(c=>{
+      const li=el('li'),label=el('label',undefined,'ca-include'),box=el('input');
+      box.type='checkbox';box.disabled=!!c.Block;box.checked=!!c.picked;
+      box.onchange=()=>{c.picked=box.checked;emptySummary();};
+      label.append(box,c.Name+' · '+c.Id.slice(0,8));li.append(label);
+      if(c.Block)li.append(el('small',c.Block,'ca-warn'));
+      return li;
+    }));
+    emptySummary();
+  }
+  get('AllEmpty').onchange=()=>{
+    for(const c of state.Empty)c.picked=!c.Block&&get('AllEmpty').checked;
+    renderEmpty();
+  };
+  get('Remove').onclick=()=>{
+    const chosen=empties().map(c=>({Id:c.Id,Stamp:c.Stamp}));
+    if(busy||!chosen.length)return;
+    confirmAction(get('EmptyConfirmation'),'Retirer '+chosen.length+' collection(s) vide(s) de Jellyfin après sauvegarde ? Aucun média ne sera supprimé.',
+      'Confirmer le retrait',()=>load('/ArchiveEmpty',chosen));
+  };
   function render(){
     const groups=state.Groups;
-    get('Batch').hidden=false;
+    get('Batch').hidden=!groups.length;
     get('Prepared').textContent=state.PreparedAt?'Dernière préparation le '+new Date(state.PreparedAt).toLocaleString('fr-FR')+' · contrôlée à nouveau à l’ouverture.':'Sélection vérifiée à l’ouverture. Préparation quotidienne à 6 h par défaut.';
     selection();
     get('Stats').replaceChildren();
@@ -229,27 +268,26 @@
     const shown=groups.filter(g=>!filter||kind(g)===filter);
     get('Results').replaceChildren(...shown.map(pair));
     if(!shown.length)get('Results').append(el('p','Aucun doublon pour cette sélection.'));
-    get('EmptyLabel').textContent='Collections sans membres visibles ('+state.Empty.length+')';
-    get('Empty').replaceChildren(...state.Empty.map(name=>el('li',name)));
+    renderEmpty();
     get('HistoryLabel').textContent='Sauvegardes et restauration ('+state.History.length+')';
     get('History').replaceChildren();
     state.History.forEach(h=>{
       const box=el('article');
       box.append(el('p',h.Name+' · '+new Date(h.Created).toLocaleString('fr-FR')+' · '+h.Status));
-      if(h.Status!=='Restaurée')box.append(button('Restaurer',()=>confirmAction(box,'Rétablir les deux fiches et leurs membres avant cette opération ?','Confirmer la restauration',()=>load('/Restore/'+h.Id,{}))));
+      if(h.Status!=='Restaurée')box.append(button('Restaurer',()=>confirmAction(box,h.Empty?'Restaurer cette collection vide ?':'Rétablir les deux fiches et leurs membres avant cette opération ?','Confirmer la restauration',()=>load('/Restore/'+h.Id,{}))));
       get('History').append(box);
     });
   }
   async function load(route,body){
     if(busy)return;busy=true;
-    get('Batch').inert=get('Nav').inert=true;get('Scan').disabled=true;get('Results').inert=true;get('History').inert=true;
+    get('EmptyPanel').inert=get('Batch').inert=get('Nav').inert=true;get('Scan').disabled=true;get('Results').inert=true;get('History').inert=true;
     const status=get('Status');
     status.className='';status.textContent=route?'Vérification et sauvegarde en cours…':'Lecture des collections…';
     let notice='';
     try{
       if(route){
         try{
-          const result=await api(route,body);notice=route==='/Batch'?result.Completed+' fusion(s) vérifiée(s). Sauvegardes disponibles.':route==='/Merge'?'Fusion vérifiée. Sauvegarde disponible.':'Restauration vérifiée.';
+          const result=await api(route,body);notice=route==='/ArchiveEmpty'?result.Completed+' collection(s) vide(s) retirée(s). Sauvegardes disponibles.':route==='/Batch'?result.Completed+' fusion(s) vérifiée(s). Sauvegardes disponibles.':route==='/Merge'?'Fusion vérifiée. Sauvegarde disponible.':'Restauration vérifiée.';
         }catch(e){
           let message=e?.responseJSON?.Message;
           try{if(!message&&e?.clone)message=(await e.clone().json()).Message;}catch{}
@@ -258,16 +296,18 @@
         }
       }
       state=await api('');
+      state.Empty.forEach(c=>c.picked=false);
       filter=null;
       state.Groups.forEach(g=>{
         const ready=g.Cards.length===2&&!g.Cards.some(c=>c.Block)&&g.Suggested===true;
         g.keep=ready?0:-1;g.included=ready;
       });
+      if(!state.Groups.length&&state.Empty.length)get('EmptyPanel').open=true;
       render();status.textContent=notice||'Analyse terminée. Aucune modification.';
     }catch{
       status.className='ca-warn';status.textContent='Analyse indisponible. Vérifiez vos droits administrateur et relancez la lecture.';
-      get('Batch').hidden=true;['Results','History','Stats','Nav','Empty'].forEach(id=>get(id).replaceChildren());
-    }finally{get('Batch').inert=get('Nav').inert=false;busy=false;get('Scan').disabled=false;get('Results').inert=false;get('History').inert=false;}
+      if(state){state.Empty=[];renderEmpty();}else get('Remove').disabled=true;get('Batch').hidden=true;['Results','History','Stats','Nav','Empty'].forEach(id=>get(id).replaceChildren());
+    }finally{get('EmptyPanel').inert=get('Batch').inert=get('Nav').inert=false;busy=false;get('Scan').disabled=false;get('Results').inert=false;get('History').inert=false;}
   }
   get('Scan').onclick=()=>load('');
   page.addEventListener('pageshow',()=>load(''));

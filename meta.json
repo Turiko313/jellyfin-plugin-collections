@@ -6,13 +6,13 @@
   "overview": "Audit local et fusion réversible des collections Jellyfin.",
   "owner": "Turiko313",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-13T22:40:15Z",
-  "version": "1.1.2.0",
+  "timestamp": "2026-12-13T22:45:36Z",
+  "version": "1.2.0.0",
   "status": "Active",
   "autoUpdate": true,
   "imagePath": "",
   "assemblies": [
     "Jellyfin.Plugin.CollectionsAudit.dll"
   ],
-  "changelog": "Validation directe de la sélection depuis chaque filtre. Suppression du bouton Toutes."
+  "changelog": "Bouton unique Sauvegarder et fusionner. Retrait groupé des collections vides avec vérification, sauvegarde et restauration individuelle."
 }

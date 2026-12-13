@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.2.0.0",
+        "changelog": "Bouton unique Sauvegarder et fusionner. Retrait groupé des collections vides avec vérification, sauvegarde et restauration individuelle.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-collections/releases/download/v1.2.0/CollectionsAudit-1.2.0.zip",
+        "checksum": "e25cc7da95da840044ae98be299453ef",
+        "timestamp": "2026-12-13T22:45:36Z"
+      },
+      {
         "version": "1.1.2.0",
         "changelog": "Validation directe de la sélection depuis chaque filtre. Suppression du bouton Toutes.",
         "targetAbi": "12.4.0.0",

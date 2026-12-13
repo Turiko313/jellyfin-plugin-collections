@@ -10,7 +10,7 @@ namespace Jellyfin.Plugin.CollectionsAudit;
 internal sealed partial class AuditService
 {
     internal record Pair(Card[] Cards, string Kind, string Stamp, string? Review, bool Suggested, bool Prepared);
-    internal record Report(int Total, Pair[] Groups, string[] Empty, object[] History, DateTime? PreparedAt);
+    internal record Report(int Total, Pair[] Groups, Card[] Empty, object[] History, DateTime? PreparedAt);
     private record Scheduled(DateTime Created, string[] Stamps);
     private record Detail(Card Card, string Art, string Metadata, string[] Order, DateTime Created);
     private string PlanFile => Path.Combine(Vault, "selection.json");
@@ -94,8 +94,8 @@ internal sealed partial class AuditService
                 if (ordered.Any(c => c.Tmdb != g.Key)) reason = "Identifiant modifié. Relancez le contrôle.";
                 return new Pair(ordered, kind, stamp, reason, reason == null, reason == null && last?.Stamps?.Contains(stamp) == true);
             }).OrderBy(g => g.Cards[0].Name).ToArray();
-        return new Report(cards.Length, groups, cards.Where(c => c.Members.Length == 0).Select(c => c.Name).ToArray(),
-            history.Select(s => (object)new { s.Id, s.Name, s.Created, s.Status }).ToArray(), last?.Created);
+        return new Report(cards.Length, groups, cards.Where(c => c.Members.Length == 0).Select(c => Read(all[c.Id], true)).OrderBy(c => c.Name).ToArray(),
+            history.Select(s => (object)new { s.Id, s.Name, s.Created, s.Status, s.Empty }).ToArray(), last?.Created);
     }
 
     internal int Prepare(CancellationToken ct)

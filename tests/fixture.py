@@ -92,10 +92,11 @@ if 'permissions' in sys.argv:
     req('/CollectionsAudit',expected=(403,))
     req('/CollectionsAudit/Merge',{},(403,))
     req('/CollectionsAudit/Batch',[],(403,))
+    req('/CollectionsAudit/ArchiveEmpty',[],(403,))
     req('/CollectionsAudit/Restore/00000000000000000000000000000000',{},(403,))
     headers=admin
     with urlopen(Request(url+'/web/ConfigurationPage?name=collectionsAudit',headers=headers)) as response:
-        assert b'Simuler la fusion' in response.read()
+        assert b'caRemove' in response.read()
     print('Access control and HTML resource OK')
 if 'matrix' in sys.argv:
     task=next(row for row in req('/ScheduledTasks') if row.get('Key')=='CollectionsAuditReadOnly')
@@ -164,3 +165,33 @@ if 'batch' in sys.argv:
     assert restored['Total']==6 and len(items('Movie'))==3
     assert not any(g['Suggested'] for g in restored['Groups'])
     print('Daily selection, stale batch, two merges and both restores OK')
+if 'empty' in sys.argv:
+    for name in ['EmptyA','EmptyB']:
+        req('/Collections?Name='+name,{})
+    time.sleep(2)
+    for i,b in enumerate(req('/CollectionsAudit')['Empty']):
+        uid=b['Id']
+        item=req('/Items/'+uid+'?UserId='+auth['User']['Id'])
+        item['ProviderIds']={'Tmdb':str(991234580+i)}
+        req('/Items/'+uid,item)
+    time.sleep(2)
+    print(req('/CollectionsAudit')['Empty'])
+    route='/CollectionsAudit'
+    before=req(route)
+    selected=[dict(Id=b['Id'],Stamp=b['Stamp']) for b in before['Empty']]
+    assert len(selected)==2
+    endpoint=route+'/ArchiveEmpty'
+    req(endpoint,[selected[0],selected[0]],(409,))
+    req(endpoint,[selected[0],dict(selected[1],Stamp='expired')],(409,))
+    card=before['Groups'][0]['Cards'][0]
+    req(endpoint,[selected[0],dict(Id=card['Id'],Stamp=card['Stamp'])],(409,))
+    assert len(req(route)['Empty'])==2
+    assert req(endpoint,selected)['Completed']==2
+    after=req(route)
+    assert not after['Empty'] and after['Total']==before['Total']-2
+    for op in after['History'][:2]:
+        assert op['Empty']
+        req(route+'/Restore/'+op['Id'],{})
+    assert sorted(x['Id'] for x in req(route)['Empty'])==sorted(x['Id'] for x in selected)
+    assert len(items('Movie'))==3
+    print('Empty batch and restore OK')

@@ -33,4 +33,4 @@ jobs:
           cp lab/media/Alpha.mp4 lab/media/Beta.mp4
           cp lab/media/Alpha.mp4 lab/media/Gamma.mp4
           docker run -d --name jf-collections-lab --network jf-collections-lab -v "$PWD/lab/media:/samples:ro" -v "$PWD/lab/config:/config" --tmpfs /cache jellyfin/jellyfin:12.4
-          docker run --rm --network jf-collections-lab -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py permissions merge matrix batch
+          docker run --rm --network jf-collections-lab -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py permissions merge matrix batch empty

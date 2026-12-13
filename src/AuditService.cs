@@ -52,7 +52,9 @@ internal sealed partial class AuditService(ICollectionManager collections, ILibr
         return files;
     }
 
-    private Card Read(BoxSet box)
+    private Card Read(BoxSet box) => Read(box, false);
+
+    private Card Read(BoxSet box, bool empty)
     {
         var tmdb = box.ProviderIds.TryGetValue("Tmdb", out var value) ? value : "";
         var title = box.Name ?? "Sans titre";
@@ -76,7 +78,7 @@ internal sealed partial class AuditService(ICollectionManager collections, ILibr
             if (string.IsNullOrEmpty(tmdb)) tmdb = xmlId;
             hash = Convert.ToHexString(SHA256.HashData(bytes)) + string.Join(";", files.Order().Select(f => Path.GetFileName(f) + System.IO.File.GetLastWriteTimeUtc(f).Ticks));
             Require(!box.IsLocked && !string.Equals(doc.Element("LockData")?.Value, "true", StringComparison.OrdinalIgnoreCase), "Fiche verrouillée.");
-            Require(int.TryParse(tmdb, out var n) && n > 0 && xmlId == tmdb, "Identifiant TMDb absent ou incohérent.");
+            Require((empty && tmdb.Length == 0) || (int.TryParse(tmdb, out var n) && n > 0 && xmlId == tmdb), "Identifiant TMDb absent ou incohérent.");
             var links = doc.Descendants("CollectionItem").Select(e => e.Element("Path")?.Value).ToArray();
             Require(links.Length == members.Length && links.All(p => !string.IsNullOrEmpty(p))
                 && links.Order().SequenceEqual(children.Select(m => m.Path).Order())
@@ -86,7 +88,16 @@ internal sealed partial class AuditService(ICollectionManager collections, ILibr
                 .ToDictionary(x => x.path!, x => x.index, StringComparer.Ordinal);
             var order = children.ToDictionary(m => m.Id, m => positions[m.Path]);
             members = members.OrderBy(m => order[m.Id]).ToArray();
-            Require(members.Length > 0, "Collection vide, contrôle manuel requis.");
+            if (empty)
+            {
+                Require(doc.Name == "Item" && !string.IsNullOrWhiteSpace(doc.Element("LocalTitle")?.Value)
+                    && !doc.Descendants().Any(e => e.Name.LocalName is "CollectionItem" or "Path" or "LinkedChild")
+                    && !doc.Elements("CollectionItems").Any(e => e.HasElements || !string.IsNullOrWhiteSpace(e.Value))
+                    && members.Length == 0 && box.LinkedChildren.Length == 0 && !box.Children.Any()
+                    && box.LockedFields.Length == 0, "Fiche protégée ou liens à vérifier.");
+                hash += string.Join("|", files.Order().Select(ImageHash));
+            }
+            else Require(members.Length > 0, "Collection vide, contrôle manuel requis.");
         }
         catch (ReviewException ex) { block = ex.Message; }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or XmlException or ArgumentException)
@@ -204,6 +215,7 @@ internal sealed partial class AuditService(ICollectionManager collections, ILibr
     {
         var s = History().SingleOrDefault(x => x.Id == id);
         if (s is null || s.Status == "Restaurée") throw new ReviewException("Sauvegarde non disponible.");
+        if (s.Empty) return await RestoreEmpty(s).ConfigureAwait(false);
         var keep = library.GetItemById<BoxSet>(s.Keep) ?? throw new ReviewException("Fiche conservée introuvable.");
         var current = Read(keep);
         Require(s.ArchivedMembers.All(mid => library.GetItemById(mid) is Movie film && System.IO.File.Exists(film.Path)),

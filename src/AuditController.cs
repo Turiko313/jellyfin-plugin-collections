@@ -17,11 +17,12 @@ using Microsoft.Extensions.Logging;
 
 namespace Jellyfin.Plugin.CollectionsAudit;
 
+public record EmptyChoice(Guid Id, string Stamp);
 public record Choice(Guid Keep, Guid Archive, string Stamp);
 public record Member(Guid Id, string Title);
 public record Card(Guid Id, string Name, string Tmdb, Member[] Members, string? Block, bool Poster, string Stamp);
 public record Snapshot(Guid Id, DateTime Created, string Name, string Tmdb, Guid Keep, Guid Archive,
-    string Original, Guid[] Before, Guid[] Added, Guid[] ArchivedMembers, string Status);
+    string Original, Guid[] Before, Guid[] Added, Guid[] ArchivedMembers, string Status, bool Empty = false);
 internal sealed class ReviewException(string detail) : Exception(detail);
 
 [ApiController]
@@ -55,6 +56,10 @@ public sealed class AuditController(ICollectionManager collections, ILibraryMana
     [HttpPost("Batch")]
     public Task<IActionResult> Batch([FromBody] Choice[] choices) =>
         Exclusive(() => service.Batch(choices, HttpContext.RequestAborted));
+
+    [HttpPost("ArchiveEmpty")]
+    public Task<IActionResult> ArchiveEmpty([FromBody] EmptyChoice[] choices) =>
+        Exclusive(() => service.ArchiveEmpty(choices, HttpContext.RequestAborted));
 
     [HttpPost("Restore/{id:guid}")]
     public Task<IActionResult> Restore(Guid id) => Exclusive(() => service.Restore(id));
