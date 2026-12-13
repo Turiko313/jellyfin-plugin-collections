@@ -80,22 +80,25 @@ with sync_playwright() as p:
     assert page.locator('#caRun').is_enabled()
     assert page.locator('.ca-include input:checked').count()==2
     assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
-    page.get_by_text('Fusion (2)').click()
-    page.get_by_role('button',name='Afficher toutes les paires (2)',exact=True).click()
-    assert page.locator('.ca-include input:checked').count()==2
-    assert page.evaluate('calls.length')==3
-    page.get_by_text('Fusion (2)').click()
-    assert page.locator('#caRun').is_enabled()
-    assert 'fusionner' in page.locator('#caRun').inner_text()
+    assert page.locator('#caFilters').is_hidden()
     page.evaluate("""() => {
         state.Groups[1].Kind='Identiques';state.Groups[1].Suggested=true;
+        state.Groups[1].Cards=[{...a,Id:'cccccccc'},{...b,Id:'dddddddd'}];
         document.querySelector('#caPage').dispatchEvent(new Event('pageshow'));
     }""")
+    assert page.locator('#caFilters').is_visible()
+    assert 'Toutes' not in page.locator('#caNav').inner_text()
     page.get_by_text('Identiques (1)').click()
-    assert 'Afficher toutes' in page.locator('#caRun').inner_text()
-    page.locator('#caRun').click()
-    assert page.evaluate('calls.length')==3
+    assert page.locator('.ca-include input:checked').count()==1
+    assert page.locator('#caChoices li').count()==2
+    page.get_by_text('Identiques (1)').click()
     assert page.locator('.ca-include input:checked').count()==2
+    page.get_by_text('Fusion (1)').click()
+    assert page.evaluate('calls.length')==3
+    assert 'fusionner' in page.locator('#caRun').inner_text()
+    page.locator('#caRun').click()
+    assert page.evaluate('calls.length')==4
+    assert page.evaluate('JSON.parse(calls[3].data).map(c=>c.Keep)')==['aaaaaaaa','cccccccc']
     assert not errors,errors
     browser.close()
     print('Dashboard OK')

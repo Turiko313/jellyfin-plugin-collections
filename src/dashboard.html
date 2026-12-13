@@ -31,7 +31,7 @@
 #caPage .ca-nav button[aria-pressed=true]{border-color:#23ca94;background:#175744}
 #caPage #caBatch{border:1px solid #469993;border-radius:1em;padding:1em;margin:1.2em 0;background:#10847810}
 #caPage #caBatch h2{margin:0}
-#caPage #caBatch ul{max-height:12em;overflow:auto;overflow-wrap:anywhere}
+#caPage #caBatch ul{overflow-wrap:anywhere}
 #caPage .ca-ready{color:inherit;border-left:.3em solid #2aba8d;padding:.6em}
 #caPage .ca-include{display:flex;align-items:center;gap:.45em;font-weight:600;cursor:pointer}
 #caPage .ca-include input{width:1.25em;height:1.25em}
@@ -56,13 +56,15 @@
 <p>À contenu égal, la fiche la plus ancienne est proposée. Pour une inclusion, la fiche la plus complète est conservée. Les différences de nom, d’images, de métadonnées ou d’ordre demandent votre choix.</p>
 <p id="caSummary" aria-live="polite"></p>
 <ul id="caChoices"></ul>
-<p class="ca-note">Un clic lance les fusions cochées. Chaque paire est sauvegardée séparément. Les favoris et droits individuels peuvent nécessiter une sauvegarde complète de Jellyfin.</p>
+<p class="ca-note">Un clic fusionne toutes les paires du récapitulatif, même si un filtre est actif. Chaque paire est sauvegardée séparément. Les favoris et droits individuels peuvent nécessiter une sauvegarde complète de Jellyfin.</p>
 <div class="ca-actions"><button type="button" id="caClear">Tout décocher</button>
 <button type="button" id="caRun" class="ca-main" disabled>Valider la sélection</button></div>
 </section>
+<div id="caFilters" hidden>
 <h2 id="caFilterTitle">Filtrer les doublons</h2>
-<p class="ca-note" id="caFilterHelp">Ces filtres changent uniquement l’affichage. Les paires cochées restent sélectionnées.</p>
+<p class="ca-note" id="caFilterHelp">Cliquez à nouveau sur le filtre actif pour le retirer. Le récapitulatif garde toutes les paires cochées.</p>
 <div class="ca-nav" id="caNav" role="group" aria-labelledby="caFilterTitle" aria-describedby="caFilterHelp"></div>
+</div>
 <div id="caResults"></div>
 <details><summary id="caEmptyLabel">Collections sans membres visibles</summary><p>Vérifiez les fichiers et les droits des bibliothèques. Aucune suppression automatique.</p><ul id="caEmpty"></ul></details>
 <details id="caHistoryPanel"><summary id="caHistoryLabel">Sauvegardes et restauration</summary>
@@ -86,7 +88,7 @@
     const b=el('button',text,cls);
     b.type='button'; b.onclick=action; return b;
   }
-  let busy=false, state, filter='Toutes';
+  let busy=false, state, filter=null;
   async function api(route,body){
     const options={type:body?'POST':'GET',url:ApiClient.getUrl('CollectionsAudit'+route),dataType:'json'};
     if(body){options.contentType='application/json';options.data=JSON.stringify(body);}
@@ -101,7 +103,6 @@
     panel.append(el('p',text),buttons);host.append(panel);cancel.focus();
   }
   const selected=()=>state.Groups.filter(g=>g.included&&g.keep>=0);
-  const hiddenChoices=()=>filter!=='Toutes'&&state.Groups.some(g=>g.included&&g.Kind!==filter);
   function selection(){
     const list=state.Groups.filter(g=>g.included);
     const pending=list.length-selected().length;
@@ -112,13 +113,12 @@
       return el('li',a.Name+' · garder la fiche '+(g.keep+1)+' · '+a.Id.slice(0,8)+' · archiver '+b.Id.slice(0,8));
     }));
     get('Clear').disabled=!list.length;
-    get('Run').disabled=!list.length||(pending>0&&!hiddenChoices());
-    get('Run').textContent=hiddenChoices()?'Afficher toutes les paires avant validation':pending?'Fiche à choisir pour '+pending+' paire(s)':'Sauvegarder et fusionner la sélection ('+list.length+')';
+    get('Run').disabled=!list.length||pending>0;
+    get('Run').textContent=pending?'Fiche à choisir pour '+pending+' paire(s)':'Sauvegarder et fusionner la sélection ('+list.length+')';
   }
   get('Clear').onclick=()=>{state.Groups.forEach(g=>g.included=false);render();};
   get('Run').onclick=()=>{
     if(busy)return;
-    if(hiddenChoices()){filter='Toutes';render();return;}
     if(!selected().length||state.Groups.some(g=>g.included&&g.keep<0))return;
     const choices=selected().map(g=>({Keep:g.Cards[g.keep].Id,Archive:g.Cards[1-g.keep].Id,Stamp:g.Stamp}));
     load('/Batch',choices);
@@ -219,14 +219,14 @@
     });
     const kind=g=>g.Cards.length===2?g.Kind:'Contrôle manuel';
     get('Nav').replaceChildren();
-    for(const f of ['Toutes','Identiques','Inclusion','Fusion','Contrôle manuel']){
-      const n=groups.filter(g=>f==='Toutes'||kind(g)===f).length;
-      if(!n&&f!=='Toutes'&&filter!==f)continue;
-      const label=f==='Toutes'?'Afficher toutes les paires':f;
-      const btn=button(label+' ('+n+')',()=>{filter=f;render();});
+    get('Filters').hidden=new Set(groups.map(kind)).size<2;
+    for(const f of ['Identiques','Inclusion','Fusion','Contrôle manuel']){
+      const n=groups.filter(g=>kind(g)===f).length;
+      if(!n)continue;
+      const btn=button(f+' ('+n+')',()=>{filter=filter===f?null:f;render();});
       btn.setAttribute('aria-pressed',String(f===filter));get('Nav').append(btn);
     }
-    const shown=groups.filter(g=>filter==='Toutes'||kind(g)===filter);
+    const shown=groups.filter(g=>!filter||kind(g)===filter);
     get('Results').replaceChildren(...shown.map(pair));
     if(!shown.length)get('Results').append(el('p','Aucun doublon pour cette sélection.'));
     get('EmptyLabel').textContent='Collections sans membres visibles ('+state.Empty.length+')';
@@ -258,7 +258,7 @@
         }
       }
       state=await api('');
-      filter='Toutes';
+      filter=null;
       state.Groups.forEach(g=>{
         const ready=g.Cards.length===2&&!g.Cards.some(c=>c.Block)&&g.Suggested===true;
         g.keep=ready?0:-1;g.included=ready;
