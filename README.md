@@ -4,19 +4,19 @@ Extension d’administration Jellyfin 12.4.0, .NET 10. Les analyses et les sauve
 
 ## Installation dans Jellyfin Web
 
-1. Avec un compte administrateur, ouvrir **Tableau de bord → Extensions → Dépôts**.
+1. Avec un compte administrateur, ouvrir **Tableau de bord → Extensions → Gérer les dépôts → Nouveau dépôt**.
 2. Ajouter un dépôt nommé **Collections sans doublons** en renseignant cette URL.
 
 ~~~text
 https://raw.githubusercontent.com/Turiko313/jellyfin-plugin-collections/main/manifest.json
 ~~~
 
-3. Enregistrer et ouvrir **Catalogue**. Sélectionner **Collections sans doublons**, puis **Installer**.
+3. Cliquer sur **Ajouter** et revenir dans **Extensions**. Si le filtre **Installé** est actif, afficher toutes les extensions. Sélectionner **Collections sans doublons**, puis **Installer** et confirmer.
 4. Redémarrer Jellyfin lorsque les lectures en cours sont terminées. Actualiser la page du navigateur.
 
 ## Utilisation
 
-1. Dans le tableau de bord de Jellyfin Web, ouvrir **Extensions → Mes extensions → Collections sans doublons**. La première analyse ne modifie rien.
+1. Dans le tableau de bord de Jellyfin Web, ouvrir **Collections sans doublons** dans le menu latéral. La première analyse ne modifie rien.
 2. Examiner les paires par identifiant de collection TMDb. **Identiques** signifie que les deux fiches référencent les mêmes films. **Inclusion** indique qu’une fiche contient déjà tous les films de l’autre. **Fusion** signale des films propres à chaque fiche.
 3. Choisir la fiche à conserver en tenant compte des images, du nom et des personnalisations. Les films soulignés ne figurent que sur une des fiches. Cliquer sur **Simuler la fusion**. Annuler ne produit aucune écriture.
 4. Avant la première fusion, conserver une sauvegarde complète de Jellyfin. Éviter les analyses simultanées. **Sauvegarder et fusionner** copie les deux dossiers, vérifie les copies, ajoute les liens manquants et contrôle le XML et l’index avant de déplacer le dossier redondant hors des collections. Les fichiers vidéo restent en place.
