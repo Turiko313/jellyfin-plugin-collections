@@ -1,0 +1,36 @@
+name: Build and verify
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build src -c Release
+      - name: Test du tableau de bord
+        run: |
+          python3 -m pip install playwright
+          python3 tests/dashboard.py
+      - name: Intégration Jellyfin 12.4 sur données fictives
+        run: |
+          mkdir -p lab/config/plugins/audit lab/media
+          cp meta.json src/bin/Release/net10.0/Jellyfin.Plugin.CollectionsAudit.dll lab/config/plugins/audit/
+          docker network create --internal jf-collections-lab
+          docker run --rm --network none -v "$PWD/lab/media:/samples" --entrypoint /usr/lib/jellyfin-ffmpeg/ffmpeg jellyfin/jellyfin:12.4 -loglevel error -f lavfi -i color=blue:s=64x64:d=1 -c:v mpeg4 /samples/Alpha.mp4
+          cp lab/media/Alpha.mp4 lab/media/Beta.mp4
+          cp lab/media/Alpha.mp4 lab/media/Gamma.mp4
+          docker run -d --name jf-collections-lab --network jf-collections-lab -v "$PWD/lab/media:/samples:ro" -v "$PWD/lab/config:/config" --tmpfs /cache jellyfin/jellyfin:12.4
+          docker run --rm --network jf-collections-lab -v "$PWD/tests:/tests:ro" python:3.14-slim python -B /tests/fixture.py permissions merge matrix

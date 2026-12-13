@@ -1,0 +1,18 @@
+{
+  "category": "General",
+  "guid": "af64a994-53f6-4d63-91d2-8d4309ea761f",
+  "name": "Collections sans doublons",
+  "description": "Comparer les collections TMDb, réunir leurs membres et restaurer les fiches archivées.",
+  "overview": "Audit local et fusion réversible des collections Jellyfin.",
+  "owner": "Turiko313",
+  "targetAbi": "12.4.0.0",
+  "timestamp": "2026-12-13T21:00:00Z",
+  "version": "1.0.0.0",
+  "status": "Active",
+  "autoUpdate": true,
+  "imagePath": "",
+  "assemblies": [
+    "Jellyfin.Plugin.CollectionsAudit.dll"
+  ],
+  "changelog": "Première version. Analyse des doublons TMDb, simulation, fusion avec sauvegarde locale, restauration et contrôle quotidien."
+}
