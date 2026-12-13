@@ -20,9 +20,13 @@ def req(path,body=None,expected=None):
 for _ in range(30):
     try:
         info=req('/System/Info/Public')
-        break
-    except OSError:
-        time.sleep(1)
+        if isinstance(info,dict) and isinstance(info.get("StartupWizardCompleted"),bool):
+            break
+    except (OSError,ValueError):
+        pass
+    time.sleep(1)
+else:
+    raise TimeoutError("Jellyfin startup timed out")
 if not info["StartupWizardCompleted"]:
     req('/Startup/Configuration',dict(UICulture="fr",MetadataCountryCode="FR",PreferredMetadataLanguage="fr"))
     req('/Startup/User')
@@ -35,10 +39,13 @@ print('Dashboard',req('/CollectionsAudit')["Total"])
 if not any(x['Name']=='movies' for x in req('/Library/VirtualFolders')):
     req('/Library/VirtualFolders?name=movies&collectionType=movies&refreshLibrary=false&paths=/samples',{'LibraryOptions':{'EnableRealtimeMonitor':False,'EnableInternetProviders':False,'PathInfos':[{'Path':'/samples'}]}})
     req('/Library/Refresh',{})
-    time.sleep(3)
 def items(t):
     return req('/Items?Recursive=true&CollapseBoxSetItems=false&Fields=Path,ProviderIds&IncludeItemTypes='+t)['Items']
-movies=sorted(items('Movie'),key=lambda a:a['Name'])
+for _ in range(30):
+    movies=sorted(items('Movie'),key=lambda a:a['Name'])
+    if len(movies)==3:
+        break
+    time.sleep(1)
 assert len(movies)==3
 if not items('BoxSet'):
     for name,ids in [('LotA',movies[:2]),('LotB',movies[1:])]:
