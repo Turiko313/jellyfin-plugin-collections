@@ -81,6 +81,11 @@ internal sealed partial class AuditService(ICollectionManager collections, ILibr
             Require(links.Length == members.Length && links.All(p => !string.IsNullOrEmpty(p))
                 && links.Order().SequenceEqual(children.Select(m => m.Path).Order())
                 && children.All(m => m is Movie && System.IO.File.Exists(m.Path)), "Liens manquants ou contenus non vérifiés.");
+            // Show the saved order used by the comparison, instead of sorting by internal IDs.
+            var positions = links.Select((path, index) => (path, index))
+                .ToDictionary(x => x.path!, x => x.index, StringComparer.Ordinal);
+            var order = children.ToDictionary(m => m.Id, m => positions[m.Path]);
+            members = members.OrderBy(m => order[m.Id]).ToArray();
             Require(members.Length > 0, "Collection vide, contrôle manuel requis.");
         }
         catch (ReviewException ex) { block = ex.Message; }

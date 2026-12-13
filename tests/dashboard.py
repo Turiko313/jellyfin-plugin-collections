@@ -32,7 +32,19 @@ with sync_playwright() as p:
     assert page.locator('h3 b').count()==0
     assert page.locator('#caRun').is_disabled()
     assert page.locator('input[type=radio]:checked').count()==0
-    page.locator('input[type=radio]').last.check()
+    page.locator('.ca-include input').check()
+    assert page.locator('#caRun').is_disabled()
+    assert page.locator('#caClear').is_enabled()
+    assert 'Paire cochée' in page.locator('.ca-help').inner_text()
+    page.locator('.ca-candidate h3').first.click()
+    assert page.locator('#caRun').is_enabled()
+    assert page.locator('input[type=radio]').first.is_checked()
+    page.locator('.ca-include input').uncheck()
+    assert page.locator('#caRun').is_disabled()
+    page.get_by_text('Conserver la fiche 1').click()
+    assert page.locator('.ca-include input').is_checked()
+    page.get_by_text('Conserver la fiche 2').click()
+    assert page.locator('input[type=radio]').last.is_checked()
     page.get_by_text("Simuler la fusion").click()
     page.get_by_text("Annuler").click()
     assert page.evaluate('calls.length')==0
@@ -57,6 +69,29 @@ with sync_playwright() as p:
     page.locator('#caRun').click()
     assert page.evaluate('calls.length')==3
     assert page.evaluate('JSON.parse(calls[2].data)[0].Keep')=='aaaaaaaa'
+    page.evaluate("""() => {
+        state.Groups.push({...group,Stamp:'other',Suggested:false,Review:'Ordre différent'});
+        document.querySelector('#caPage').dispatchEvent(new Event('pageshow'));
+    }""")
+    page.locator('.ca-include input').last.check()
+    assert page.locator('#caRun').is_disabled()
+    assert page.evaluate('calls.length')==3
+    page.locator('.ca-candidate h3').last.click()
+    assert page.locator('#caRun').is_enabled()
+    assert page.locator('.ca-include input:checked').count()==2
+    assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
+    page.get_by_text('Fusion (2)').click()
+    assert page.locator('#caRun').is_enabled()
+    assert 'fusionner' in page.locator('#caRun').inner_text()
+    page.evaluate("""() => {
+        state.Groups[1].Kind='Identiques';state.Groups[1].Suggested=true;
+        document.querySelector('#caPage').dispatchEvent(new Event('pageshow'));
+    }""")
+    page.get_by_text('Identiques (1)').click()
+    assert 'Afficher toutes' in page.locator('#caRun').inner_text()
+    page.locator('#caRun').click()
+    assert page.evaluate('calls.length')==3
+    assert page.locator('.ca-include input:checked').count()==2
     assert not errors,errors
     browser.close()
     print('Dashboard OK')

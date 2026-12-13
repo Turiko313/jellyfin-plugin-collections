@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.1.0",
+        "changelog": "Cases actives dès le départ, fiches numérotées et cliquables, ordre enregistré des films et blocage des choix incomplets.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-collections/releases/download/v1.1.1/CollectionsAudit-1.1.1.zip",
+        "checksum": "8fdf67b753a95a7a618498caa574d1ea",
+        "timestamp": "2026-12-13T22:36:33Z"
+      },
+      {
         "version": "1.1.0.0",
         "changelog": "Préparation quotidienne, choix des fiches en cas de différence et fusion groupée sur validation explicite.",
         "targetAbi": "12.4.0.0",
