@@ -81,6 +81,10 @@ with sync_playwright() as p:
     assert page.locator('.ca-include input:checked').count()==2
     assert page.evaluate("document.body.scrollWidth <= window.innerWidth")
     page.get_by_text('Fusion (2)').click()
+    page.get_by_role('button',name='Afficher toutes les paires (2)',exact=True).click()
+    assert page.locator('.ca-include input:checked').count()==2
+    assert page.evaluate('calls.length')==3
+    page.get_by_text('Fusion (2)').click()
     assert page.locator('#caRun').is_enabled()
     assert 'fusionner' in page.locator('#caRun').inner_text()
     page.evaluate("""() => {

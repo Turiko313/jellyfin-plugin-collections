@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.2.0",
+        "changelog": "Le filtre « Afficher toutes les paires » précise que les sélections sont conservées.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-collections/releases/download/v1.1.2/CollectionsAudit-1.1.2.zip",
+        "checksum": "c18d859c781c61338249303492b3c473",
+        "timestamp": "2026-12-13T22:39:13Z"
+      },
+      {
         "version": "1.1.1.0",
         "changelog": "Cases actives dès le départ, fiches numérotées et cliquables, ordre enregistré des films et blocage des choix incomplets.",
         "targetAbi": "12.4.0.0",

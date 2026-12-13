@@ -60,7 +60,9 @@
 <div class="ca-actions"><button type="button" id="caClear">Tout décocher</button>
 <button type="button" id="caRun" class="ca-main" disabled>Valider la sélection</button></div>
 </section>
-<div class="ca-nav"  id="caNav"></div>
+<h2 id="caFilterTitle">Filtrer les doublons</h2>
+<p class="ca-note" id="caFilterHelp">Ces filtres changent uniquement l’affichage. Les paires cochées restent sélectionnées.</p>
+<div class="ca-nav" id="caNav" role="group" aria-labelledby="caFilterTitle" aria-describedby="caFilterHelp"></div>
 <div id="caResults"></div>
 <details><summary id="caEmptyLabel">Collections sans membres visibles</summary><p>Vérifiez les fichiers et les droits des bibliothèques. Aucune suppression automatique.</p><ul id="caEmpty"></ul></details>
 <details id="caHistoryPanel"><summary id="caHistoryLabel">Sauvegardes et restauration</summary>
@@ -220,7 +222,8 @@
     for(const f of ['Toutes','Identiques','Inclusion','Fusion','Contrôle manuel']){
       const n=groups.filter(g=>f==='Toutes'||kind(g)===f).length;
       if(!n&&f!=='Toutes'&&filter!==f)continue;
-      const btn=button(f+' ('+n+')',()=>{filter=f;render();});
+      const label=f==='Toutes'?'Afficher toutes les paires':f;
+      const btn=button(label+' ('+n+')',()=>{filter=f;render();});
       btn.setAttribute('aria-pressed',String(f===filter));get('Nav').append(btn);
     }
     const shown=groups.filter(g=>filter==='Toutes'||kind(g)===filter);

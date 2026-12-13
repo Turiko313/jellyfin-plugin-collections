@@ -6,13 +6,13 @@
   "overview": "Audit local et fusion réversible des collections Jellyfin.",
   "owner": "Turiko313",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-13T22:36:33Z",
-  "version": "1.1.1.0",
+  "timestamp": "2026-12-13T22:39:13Z",
+  "version": "1.1.2.0",
   "status": "Active",
   "autoUpdate": true,
   "imagePath": "",
   "assemblies": [
     "Jellyfin.Plugin.CollectionsAudit.dll"
   ],
-  "changelog": "Cases actives dès le départ, fiches numérotées et cliquables, ordre enregistré des films et blocage des choix incomplets."
+  "changelog": "Le filtre « Afficher toutes les paires » précise que les sélections sont conservées."
 }
