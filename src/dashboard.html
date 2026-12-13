@@ -29,6 +29,13 @@
 #caPage #caStatus{min-height:1.3em;padding-top:.7em}
 #caPage .ca-nav{display:flex;gap:.55rem;flex-wrap:wrap}
 #caPage .ca-nav button[aria-pressed=true]{border-color:#23ca94;background:#175744}
+#caPage #caBatch{border:1px solid #469993;border-radius:1em;padding:1em;margin:1.2em 0;background:#10847810}
+#caPage #caBatch h2{margin:0}
+#caPage #caBatch ul{max-height:12em;overflow:auto;overflow-wrap:anywhere}
+#caPage .ca-ready{color:inherit;border-left:.3em solid #2aba8d;padding:.6em}
+#caPage .ca-include{display:flex;align-items:center;gap:.45em;font-weight:600;cursor:pointer}
+#caPage .ca-include input{width:1.25em;height:1.25em}
+#caPage button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
 </style>
 <div data-role="content"><div class="content-primary ca-wrap">
 <div class="ca-head"><div><small>JELLYFIN · ADMINISTRATION</small><h1>Collections sans doublons</h1></div>
@@ -36,7 +43,17 @@
 <p class="ca-note">L’analyse est en lecture seule. Seules les fiches partageant un identifiant de collection TMDb sont rapprochées. Choisissez la fiche dont vous voulez conserver le nom, les images et les métadonnées.</p>
 <div id="caStatus" role="status" aria-live="polite"></div>
 <div class="ca-stat" id="caStats"></div>
-<div class="ca-nav" id="caNav"></div>
+<section id="caBatch" hidden>
+<h2>Sélection à valider</h2>
+<p id="caPrepared"></p>
+<p>À contenu égal, la fiche la plus ancienne est proposée. Pour une inclusion, la fiche la plus complète est conservée. Les différences de nom, d’images, de métadonnées ou d’ordre demandent votre choix.</p>
+<p id="caSummary" aria-live="polite"></p>
+<ul id="caChoices"></ul>
+<p class="ca-note">Un clic lance les fusions cochées. Chaque paire est sauvegardée séparément. Les favoris et droits individuels peuvent nécessiter une sauvegarde complète de Jellyfin.</p>
+<div class="ca-actions"><button type="button" id="caClear">Tout décocher</button>
+<button type="button" id="caRun" class="ca-main" disabled>Valider la sélection</button></div>
+</section>
+<div class="ca-nav"  id="caNav"></div>
 <div id="caResults"></div>
 <details><summary id="caEmptyLabel">Collections sans membres visibles</summary><p>Vérifiez les fichiers et les droits des bibliothèques. Aucune suppression automatique.</p><ul id="caEmpty"></ul></details>
 <details id="caHistoryPanel"><summary id="caHistoryLabel">Sauvegardes et restauration</summary>
@@ -74,10 +91,28 @@
     buttons.append(cancel,button(verb,action,'ca-main'));
     panel.append(el('p',text),buttons);host.append(panel);cancel.focus();
   }
+  const selected=()=>state.Groups.filter(g=>g.included&&g.keep>=0);
+  function selection(){
+    const list=selected();
+    get('Summary').textContent=list.length+' paire(s) cochée(s) sur '+state.Groups.length+' · aucune fusion en arrière-plan';
+    get('Choices').replaceChildren(...list.map(g=>{
+      const a=g.Cards[g.keep],b=g.Cards[1-g.keep];
+      return el('li',a.Name+' · garder '+a.Id.slice(0,8)+' · archiver '+b.Id.slice(0,8));
+    }));
+    get('Clear').disabled=!list.length;
+    get('Run').disabled=!list.length||filter!=='Toutes';
+    get('Run').textContent=filter!=='Toutes'?'Revenir à Toutes pour valider':'Sauvegarder et fusionner la sélection ('+list.length+')';
+  }
+  get('Clear').onclick=()=>{state.Groups.forEach(g=>g.included=false);render();};
+  get('Run').onclick=()=>{
+    if(busy||filter!=='Toutes'||!selected().length)return;
+    const choices=selected().map(g=>({Keep:g.Cards[g.keep].Id,Archive:g.Cards[1-g.keep].Id,Stamp:g.Stamp}));
+    load('/Batch',choices);
+  };
   function pair(g){
     const article=el('article');
     const cards=g.Cards;
-    let keep=0;
+    let keep=g.keep;
     const locked=cards.length!==2||cards.some(c=>c.Block);
     const head=el('div',undefined,'ca-head');
     head.append(el('b',cards.length===2?g.Kind:'Contrôle manuel'),el('small','TMDb · '+cards[0].Tmdb));
@@ -85,7 +120,13 @@
     const foot=el('div',undefined,'ca-actions');
     const note=el('span'),preview=button('Simuler la fusion',plan,'ca-main');
     const unique=new Set(cards.flatMap(c=>c.Members.map(m=>m.Id)));
-    function select(i){
+    const include=el('input');include.type='checkbox';include.checked=!!g.included;
+    include.disabled=keep<0;
+    include.onchange=()=>{g.included=include.checked;selection();};
+    function select(i,changed=false){
+      g.keep=i;
+      preview.disabled=false;include.disabled=false;
+      if(changed){g.included=include.checked=true;selection();}
       keep=i;
       article.querySelectorAll('.ca-confirm').forEach(x=>x.remove());
       Array.from(grid.children).forEach((col,j)=>col.classList.toggle('ca-chosen',j===i&&!locked));
@@ -110,8 +151,8 @@
       desc.append(el('h3',c.Name),el('small',c.Members.length+' film(s) · '+c.Id.slice(0,8)));
       if(!locked){
         const label=el('label',undefined,'ca-pick');
-        const radio=el('input');radio.type='radio';radio.name='keep-'+g.Stamp;radio.checked=i===0;
-        radio.onchange=()=>select(i);label.append(radio,' Conserver cette fiche');desc.append(label);
+        const radio=el('input');radio.type='radio';radio.name='keep-'+g.Stamp;radio.checked=i===keep;
+        radio.onchange=()=>select(i,true);label.append(radio,' Conserver cette fiche');desc.append(label);
       }
       top.append(desc);col.append(top);
       if(c.Block) col.append(el('p',c.Block,'ca-warn'));
@@ -122,13 +163,26 @@
       });
       col.append(list);grid.append(col);
     });
-    article.append(head,grid);
+    article.append(head);
+    if(!locked){
+      article.append(el('p',g.Review||(g.Prepared?'Sélection quotidienne vérifiée':'Paire compatible · vérifiée à l’ouverture'),g.Review?'ca-warn':'ca-ready'));
+      const label=el('label',undefined,'ca-include');
+      label.append(include,'Inclure dans la sélection');article.append(label);
+    }
+    article.append(grid);
     if(locked) article.append(el('p','Fusion bloquée. Vérifiez les fiches et leurs membres dans Jellyfin.','ca-warn'));
-    else {foot.append(note,preview);article.append(foot);select(0);}
+    else {
+      foot.append(note,preview);article.append(foot);
+      if(keep>=0)select(keep);
+      else{preview.disabled=true;note.textContent='Choisissez la fiche à conserver pour inclure cette paire.';}
+    }
     return article;
   }
   function render(){
     const groups=state.Groups;
+    get('Batch').hidden=false;
+    get('Prepared').textContent=state.PreparedAt?'Dernière préparation le '+new Date(state.PreparedAt).toLocaleString('fr-FR')+' · contrôlée à nouveau à l’ouverture.':'Sélection vérifiée à l’ouverture. Préparation quotidienne à 6 h par défaut.';
+    selection();
     get('Stats').replaceChildren();
     [[state.Total,'Collections'],[groups.length,'Groupes en double'],[groups.filter(g=>g.Cards.length===2&&g.Cards.every(c=>!c.Block)).length,'Paires traitables'],[state.Empty.length,'Sans membres visibles']].forEach(([n,t])=>{
       const box=el('div');box.append(el('strong',n),t);get('Stats').append(box);
@@ -157,14 +211,14 @@
   }
   async function load(route,body){
     if(busy)return;busy=true;
-    get('Scan').disabled=true;get('Results').inert=true;get('History').inert=true;
+    get('Batch').inert=get('Nav').inert=true;get('Scan').disabled=true;get('Results').inert=true;get('History').inert=true;
     const status=get('Status');
     status.className='';status.textContent=route?'Vérification et sauvegarde en cours…':'Lecture des collections…';
     let notice='';
     try{
       if(route){
         try{
-          await api(route,body);notice=route==='/Merge'?'Fusion vérifiée. Sauvegarde disponible.':'Restauration vérifiée.';
+          const result=await api(route,body);notice=route==='/Batch'?result.Completed+' fusion(s) vérifiée(s). Sauvegardes disponibles.':route==='/Merge'?'Fusion vérifiée. Sauvegarde disponible.':'Restauration vérifiée.';
         }catch(e){
           let message=e?.responseJSON?.Message;
           try{if(!message&&e?.clone)message=(await e.clone().json()).Message;}catch{}
@@ -172,11 +226,17 @@
           get('HistoryPanel').open=true;
         }
       }
-      state=await api('');render();status.textContent=notice||'Analyse terminée. Aucune modification.';
+      state=await api('');
+      filter='Toutes';
+      state.Groups.forEach(g=>{
+        const ready=g.Cards.length===2&&!g.Cards.some(c=>c.Block)&&g.Suggested===true;
+        g.keep=ready?0:-1;g.included=ready;
+      });
+      render();status.textContent=notice||'Analyse terminée. Aucune modification.';
     }catch{
       status.className='ca-warn';status.textContent='Analyse indisponible. Vérifiez vos droits administrateur et relancez la lecture.';
-      ['Results','History','Stats','Nav','Empty'].forEach(id=>get(id).replaceChildren());
-    }finally{busy=false;get('Scan').disabled=false;get('Results').inert=false;get('History').inert=false;}
+      get('Batch').hidden=true;['Results','History','Stats','Nav','Empty'].forEach(id=>get(id).replaceChildren());
+    }finally{get('Batch').inert=get('Nav').inert=false;busy=false;get('Scan').disabled=false;get('Results').inert=false;get('History').inert=false;}
   }
   get('Scan').onclick=()=>load('');
   page.addEventListener('pageshow',()=>load(''));

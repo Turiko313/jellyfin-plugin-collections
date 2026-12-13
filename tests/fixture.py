@@ -48,8 +48,12 @@ for _ in range(30):
     time.sleep(1)
 assert len(movies)==3
 if not items('BoxSet'):
+    for _ in range(60):
+        if not any(t['Key']=='RefreshLibrary' and t['State']!='Idle' for t in req('/ScheduledTasks')):break
+        time.sleep(1)
     for name,ids in [('LotA',movies[:2]),('LotB',movies[1:])]:
         uid=req('/Collections?Name='+name+'&Ids='+','.join(x['Id'] for x in ids),{})['Id']
+        time.sleep(1)
         row=req('/Items/'+uid+'?UserId='+auth['User']['Id'])
         row['ProviderIds']={'Tmdb':'991234567'}
         req('/Items/'+uid,row)
@@ -87,6 +91,7 @@ if 'permissions' in sys.argv:
     headers['Authorization']=headers['Authorization'].split(', Token=')[0]+', Token="'+viewer['AccessToken']+'"'
     req('/CollectionsAudit',expected=(403,))
     req('/CollectionsAudit/Merge',{},(403,))
+    req('/CollectionsAudit/Batch',[],(403,))
     req('/CollectionsAudit/Restore/00000000000000000000000000000000',{},(403,))
     headers=admin
     with urlopen(Request(url+'/web/ConfigurationPage?name=collectionsAudit',headers=headers)) as response:
@@ -122,3 +127,40 @@ if 'matrix' in sys.argv:
         assert names(req('/CollectionsAudit')['Groups'][0])==names(snapshot)
         assert len(items('Movie'))==3
         print(scenario,'OK')
+if 'batch' in sys.argv:
+    route='/CollectionsAudit'
+    for k in range(2):
+        for j in range(2):
+            name=f'Batch{k}-{j}'
+            nameid=req('/Collections?Name='+name+'&Ids='+','.join(m['Id'] for m in movies[:2]),{})['Id']
+            time.sleep(1)
+            item=req('/Items/'+nameid+'?UserId='+auth['User']['Id'])
+            item['ProviderIds']={'Tmdb':str(991234568+k)}
+            if k==0:item['Name']='Common title'
+            req('/Items/'+nameid,item)
+    time.sleep(2)
+    pairs=[g for g in req(route)['Groups'] if g['Cards'][0]['Tmdb']!='991234567']
+    assert len(pairs)==2
+    print([(g['Suggested'],g.get('Review')) for g in pairs])
+    assert not next(g for g in pairs if g['Cards'][0]['Tmdb']=='991234569')['Suggested']
+    task=next(row for row in req('/ScheduledTasks') if row['Key']=='CollectionsAuditReadOnly')
+    req('/ScheduledTasks/Running/'+task['Id'],{})
+    for _ in range(30):
+        time.sleep(1)
+        if req(route).get('PreparedAt'):break
+    snap=req(route)
+    assert snap['PreparedAt'] and snap['Total']==6
+    ready=[g for g in snap['Groups'] if g['Cards'][0]['Tmdb']!='991234567']
+    assert any(g['Prepared'] for g in ready),ready
+    choices=[dict(Keep=g['Cards'][0]['Id'],Archive=g['Cards'][1]['Id'],Stamp=g['Stamp']) for g in ready]
+    req(route+'/Batch',[choices[0],choices[0]],(409,))
+    req(route+'/Batch',[choices[0],dict(choices[1],Stamp='expired')],(409,))
+    assert req(route)['Total']==6 and len(req(route)['History'])==len(snap['History'])
+    assert req(route+'/Batch',choices)['Completed']==2
+    merged=req(route)
+    assert merged['Total']==4 and len(merged['History'])==len(snap['History'])+2
+    for op in merged['History'][:2]:req(route+'/Restore/'+op['Id'],{})
+    restored=req(route)
+    assert restored['Total']==6 and len(items('Movie'))==3
+    assert not any(g['Suggested'] for g in restored['Groups'])
+    print('Daily selection, stale batch, two merges and both restores OK')

@@ -8,6 +8,14 @@
     "category": "General",
     "versions": [
       {
+        "version": "1.1.0.0",
+        "changelog": "Préparation quotidienne, choix des fiches en cas de différence et fusion groupée sur validation explicite.",
+        "targetAbi": "12.4.0.0",
+        "sourceUrl": "https://github.com/Turiko313/jellyfin-plugin-collections/releases/download/v1.1.0/CollectionsAudit-1.1.0.zip",
+        "checksum": "ed5033f4678e5b97cedd4d60778526a7",
+        "timestamp": "2026-12-13T22:28:55Z"
+      },
+      {
         "version": "1.0.0.0",
         "changelog": "Première version. Analyse des doublons TMDb, simulation, fusion avec sauvegarde locale, restauration et contrôle quotidien.",
         "targetAbi": "12.4.0.0",

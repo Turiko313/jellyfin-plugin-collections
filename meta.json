@@ -6,13 +6,13 @@
   "overview": "Audit local et fusion réversible des collections Jellyfin.",
   "owner": "Turiko313",
   "targetAbi": "12.4.0.0",
-  "timestamp": "2026-12-13T21:00:00Z",
-  "version": "1.0.0.0",
+  "timestamp": "2026-12-13T22:28:55Z",
+  "version": "1.1.0.0",
   "status": "Active",
   "autoUpdate": true,
   "imagePath": "",
   "assemblies": [
     "Jellyfin.Plugin.CollectionsAudit.dll"
   ],
-  "changelog": "Première version. Analyse des doublons TMDb, simulation, fusion avec sauvegarde locale, restauration et contrôle quotidien."
+  "changelog": "Préparation quotidienne, choix des fiches en cas de différence et fusion groupée sur validation explicite."
 }

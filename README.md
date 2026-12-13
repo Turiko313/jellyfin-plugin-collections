@@ -24,7 +24,14 @@ https://raw.githubusercontent.com/Turiko313/jellyfin-plugin-collections/main/man
 
 Les sauvegardes se trouvent dans le sous-dossier collections-audit du dossier de données de Jellyfin. Chaque opération contient deux copies de dossiers, un journal operation.json et, tant que la fiche reste archivée, le dossier archive. Les sauvegardes ne sont pas purgées automatiquement. Une opération interrompue peut apparaître « En cours ». Vérifier les fiches et tenter une restauration depuis la page. Pour un rétablissement intégral des favoris, droits ou données utilisateur, employer la sauvegarde complète. Jellyfin peut réécrire certaines métadonnées pendant la réindexation.
 
-Le contrôle quotidien, programmé par défaut à 6 h (heure du serveur), écrit un nombre de groupes dans le journal. Aucune fusion automatique. Si de nouvelles paires apparaissent, vérifier l’ajout automatique aux collections dans les bibliothèques et les autres extensions de regroupement.
+## Sélection quotidienne et validation groupée
+
+La tâche **Préparer les fusions de collections**, programmée à 6 h par défaut (heure du serveur), conserve une date et des empreintes de paires dans collections-audit/selection.json. Elle ne modifie aucune collection. Le tableau de bord recalcule la sélection à chaque ouverture et signale les propositions de la dernière préparation qui restent valides.
+
+Une paire identique ou une inclusion est présélectionnée lorsque le nom, les images, les métadonnées et l’ordre relatif des films concordent. La fiche la plus complète est proposée, puis la plus ancienne à égalité. Les fiches restaurées, les différences de contenu ou de présentation et les opérations interrompues restent à examiner. Choisir la fiche à garder coche la paire. Il est possible de la décocher. Les choix en cours sont réinitialisés à chaque nouvelle analyse.
+
+Vérifier la liste dans **Toutes** avant de cliquer sur **Sauvegarder et fusionner la sélection**. Ce bouton vaut validation et lance le traitement immédiatement. Une sélection modifiée ou répétée est refusée avant la première opération. Les fusions se déroulent ensuite une par une avec sauvegarde et vérification. Si une opération échoue, le lot s’arrête. Les opérations déjà terminées restent restaurables individuellement. Les fichiers vidéo ne sont pas déplacés. Garder une sauvegarde complète pour les données personnelles et les favoris.
+ Si de nouvelles paires apparaissent, vérifier l’ajout automatique aux collections dans les bibliothèques et les autres extensions de regroupement.
 
 ## Limites
 
@@ -36,4 +43,4 @@ Exécuter package.ps1 avec PowerShell et le SDK .NET 10 ou ultérieur. Ce script
 
 ## Tests
 
-tests/dashboard.py utilise Playwright et Chrome avec des fiches fictives. tests/fixture.py s’exécute uniquement dans un réseau Docker de test isolé avec un serveur vierge nommé jf-collections-lab et trois vidéos fictives dans /samples. Il crée des utilisateurs de test et des collections, puis contrôle les accès et les cycles de fusion / restauration avec les arguments permissions merge matrix. Ne jamais diriger cette fixture vers une installation réelle.
+tests/dashboard.py utilise Playwright et Chrome avec des fiches fictives. tests/fixture.py s’exécute uniquement dans un réseau Docker de test isolé avec un serveur vierge nommé jf-collections-lab et trois vidéos fictives dans /samples. Il crée des utilisateurs de test et des collections, puis contrôle les accès et les cycles de fusion / restauration avec les arguments permissions merge matrix batch. Ne jamais diriger cette fixture vers une installation réelle.
