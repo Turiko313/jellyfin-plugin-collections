@@ -194,4 +194,11 @@ if 'empty' in sys.argv:
         req(route+'/Restore/'+op['Id'],{})
     assert sorted(x['Id'] for x in req(route)['Empty'])==sorted(x['Id'] for x in selected)
     assert len(items('Movie'))==3
+    # Replaying completed restores must not create duplicate collections.
+    for op in after['History'][:2]:
+        req(route+'/Restore/'+op['Id'], {}, (409,))
+    restored = req(route)
+    assert restored['Total'] == before['Total']
+    assert sorted(x['Id'] for x in restored['Empty']) == sorted(x['Id'] for x in selected)
+    assert len(items('Movie')) == 3
     print('Empty batch and restore OK')
